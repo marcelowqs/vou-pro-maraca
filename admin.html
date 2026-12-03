@@ -153,16 +153,19 @@
       <p class="ajuda" style="margin:6px 0 0">Todos os nossos clientes, um registro por WhatsApp: quem veio das lojas e quem se cadastrou pelos sorteios. Fica guardado mesmo se o evento for excluído.</p>
       <div class="stats" id="cliStats"></div>
       <input class="busca" id="cliBusca" placeholder="Buscar por nome ou WhatsApp" style="margin-top:12px">
-      <select id="cliLoja" style="display:none"><option value="">Todas</option></select><div id="cliChips" style="display:none;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
+      <div id="cliChips" style="display:none;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
       <div class="grid2">
         <div><label>Aniversariantes</label><select id="cliMes"><option value="">Todos os meses</option></select></div>
         <div><label>Ordenar por</label><select id="cliOrdem"><option value="recentes">Mais recentes</option><option value="nome">Nome (A–Z)</option><option value="sobrenome">Sobrenome (A–Z)</option><option value="amigos">Mais amigos trazidos</option><option value="part">Mais participações</option><option value="aniv">Dia do aniversário</option></select></div>
       </div>
       <div class="grid2" style="margin-top:12px">
+        <div><label>🏬 Loja</label><select id="cliLoja"><option value="">Todas as lojas</option></select></div>
+        <div><label>Bairro</label><select id="cliBairro"><option value="">Todos os bairros</option></select></div>
+      </div>
+      <div class="grid2" style="margin-top:12px">
         <div><label>Estado</label><select id="cliEstado"><option value="">Todos os estados</option></select></div>
         <div><label>Cidade</label><select id="cliCidade"><option value="">Todas as cidades</option></select></div>
       </div>
-      <label style="margin-top:12px">Bairro</label><select id="cliBairro"><option value="">Todos os bairros</option></select>
       <label class="check" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600;color:var(--texto)"><input type="checkbox" id="cliNov" style="width:20px;height:20px"> Só quem aceita receber novidades</label>
       <div class="acoes"><button class="btn sm" id="cliCsv">⬇️ Baixar planilha (CSV)</button><button class="btn sm" id="cliAtualizar">🔄 Atualizar</button><button class="btn sm" id="cliImportar">📥 Importar lista de uma loja</button></div>
     </div>
