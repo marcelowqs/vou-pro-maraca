@@ -209,6 +209,10 @@
       </div>
       <label>Link de inscrição</label>
       <div class="linkbox"><input id="dLink" readonly><button class="btn sm" id="dCopiar">Copiar</button></div>
+      <label style="margin-top:14px">Mensagem de divulgação <span class="muted" id="dDivEstado" style="font-weight:400"></span></label>
+      <textarea id="dDivTxt" rows="16" style="width:100%;font-size:14px;line-height:1.4"></textarea>
+      <div class="acoes"><button class="btn sm ouro" id="dDivSalvar">💾 Salvar texto</button><button class="btn sm" id="dDivRestaurar">↩️ Voltar ao texto automático</button></div>
+      <p class="ajuda">Você pode mudar o texto como quiser. Escreva <b>{link}</b> onde o link de inscrição deve entrar. Os botões abaixo usam exatamente o que está nesta caixa.</p>
       <div class="acoes">
         <button class="btn zap" id="dConvite">📲 Divulgar no WhatsApp</button>
         <button class="btn" id="dCopiarDiv">📋 Copiar mensagem de divulgação</button>
@@ -514,7 +518,7 @@ $('fSalvar').onclick=async()=>{
 async function abrirEvento(id,semHistorico){
   atual=eventos.find(e=>e.id===id);if(!atual)return;
   if(location.hash!=='#ev='+atual.codigo){ semHistorico ? history.replaceState(null,'','#ev='+atual.codigo) : irPara('#ev='+atual.codigo); }
-  mostrar('vDetalhe');renderCabecalho();await carregarInscritos();
+  mostrar('vDetalhe');renderCabecalho();preencherDivulgacao();await carregarInscritos();
 }
 function renderCabecalho(){
   const ev=atual,[s,c]=situacao(ev);
@@ -763,8 +767,23 @@ async function distribuirLinks(){
 
 // ---------- ações do evento ----------
 $('dCopiar').onclick=()=>copiar($('dLink').value);
-$('dConvite').onclick=()=>abrirZap('',textoDivulgacao());
-$('dCopiarDiv').onclick=()=>copiar(textoDivulgacao());
+function textoDiv(){ return $('dDivTxt').value.replaceAll('{link}',linkInscricao(atual)); }
+function preencherDivulgacao(){
+  const t=atual.mensagem_divulgacao; $('dDivTxt').value = t || textoDivulgacao();
+  $('dDivEstado').textContent = t ? '· texto personalizado' : '· texto automático (ainda não editado)';
+}
+$('dDivSalvar').onclick=async()=>{
+  const v=$('dDivTxt').value.trim(); if(!v) return toast('O texto está vazio.',true);
+  try{ await tentar(()=>sb.from('eventos').update({mensagem_divulgacao:v}).eq('id',atual.id)); atual.mensagem_divulgacao=v; const i=eventos.findIndex(e=>e.id===atual.id); if(i>=0) eventos[i].mensagem_divulgacao=v; preencherDivulgacao(); toast('Texto salvo ✅'); }
+  catch(e){ toast('Não foi possível salvar: '+erroMsg(e),true); }
+};
+$('dDivRestaurar').onclick=async()=>{
+  if(atual.mensagem_divulgacao && !confirm('Voltar ao texto automático? O texto que você escreveu será apagado.')) return;
+  try{ await tentar(()=>sb.from('eventos').update({mensagem_divulgacao:null}).eq('id',atual.id)); atual.mensagem_divulgacao=null; const i=eventos.findIndex(e=>e.id===atual.id); if(i>=0) eventos[i].mensagem_divulgacao=null; preencherDivulgacao(); toast('Voltou ao texto automático'); }
+  catch(e){ toast('Não foi possível restaurar: '+erroMsg(e),true); }
+};
+$('dConvite').onclick=()=>abrirZap('',textoDiv());
+$('dCopiarDiv').onclick=()=>copiar(textoDiv());
 function textoDivulgacao(){
   const tipo=atual.tipo_premio||'ingresso', n=atual.qtd_ganhadores, na=atual.qtd_aniversariantes||0, sem=new Date(atual.data_evento).toLocaleDateString('pt-BR',{timeZone:TZ,weekday:'long'});
   const cap=t=>t.charAt(0).toUpperCase()+t.slice(1).replace('-feira','');
