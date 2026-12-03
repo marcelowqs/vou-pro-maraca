@@ -147,6 +147,7 @@
       <p class="ajuda" style="margin:6px 0 0">Todo mundo que já se inscreveu em algum sorteio, um registro por WhatsApp. Fica guardado mesmo se o evento for excluído.</p>
       <div class="stats" id="cliStats"></div>
       <input class="busca" id="cliBusca" placeholder="Buscar por nome ou WhatsApp" style="margin-top:12px">
+      <div><label>Loja</label><select id="cliLoja"><option value="">Todas as lojas</option></select></div>
       <div class="grid2">
         <div><label>Aniversariantes</label><select id="cliMes"><option value="">Todos os meses</option></select></div>
         <div><label>Ordenar por</label><select id="cliOrdem"><option value="recentes">Mais recentes</option><option value="nome">Nome (A–Z)</option><option value="amigos">Mais amigos trazidos</option><option value="part">Mais participações</option><option value="aniv">Dia do aniversário</option></select></div>
@@ -374,9 +375,16 @@ window.addEventListener('popstate',()=>{
   if(ev) abrirEvento(ev.id,true); else { carregarEventos(); mostrar('vLista'); }
 });
 let clientes=[], cliLimite=60;
+const SEM_LOJA='__sem__';
+function montarLojas(){
+  const sel=$('cliLoja'), atual=sel.value, nomes=[...new Set(clientes.map(c=>c.loja).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const cont=k=>clientes.filter(c=>k===SEM_LOJA?!c.loja:c.loja===k).length;
+  sel.innerHTML='<option value="">Todas as lojas ('+clientes.length+')</option>'+nomes.map(n=>`<option value="${esc(n)}">🏬 ${esc(n)} (${cont(n)})</option>`).join('')+`<option value="${SEM_LOJA}">📲 Cadastro direto pelo app (${cont(SEM_LOJA)})</option>`;
+  sel.value=[...sel.options].some(o=>o.value===atual)?atual:'';
+}
 async function carregarClientes(){
   try{ await garantirSessao(); }catch(e){ return; }
-  try{ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false})); clientes=data||[]; }
+  try{ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false})); clientes=data||[]; montarLojas(); }
   catch(e){ toast('Erro ao carregar clientes: '+erroMsg(e),true); }
   $('qCli').textContent=clientes.length||'';
 }
@@ -387,8 +395,8 @@ async function abrirClientes(){
 }
 function aniv(c){ return c.data_nascimento ? c.data_nascimento.slice(8,10)+'/'+c.data_nascimento.slice(5,7) : '—'; }
 function filtrarClientes(){
-  const q=$('cliBusca').value.trim().toLowerCase(), qd=q.replace(/\D/g,''), mes=+$('cliMes').value, nov=$('cliNov').checked;
-  let l=clientes.filter(c=>(!q||c.nome.toLowerCase().includes(q)||(qd&&c.whatsapp.includes(qd)))&&(!mes||(c.data_nascimento&&+c.data_nascimento.slice(5,7)===mes))&&(!nov||c.aceita_comunicacao));
+  const q=$('cliBusca').value.trim().toLowerCase(), qd=q.replace(/\D/g,''), mes=+$('cliMes').value, nov=$('cliNov').checked, loja=$('cliLoja').value;
+  let l=clientes.filter(c=>(!q||c.nome.toLowerCase().includes(q)||(qd&&c.whatsapp.includes(qd)))&&(!mes||(c.data_nascimento&&+c.data_nascimento.slice(5,7)===mes))&&(!nov||c.aceita_comunicacao)&&(!loja||(loja===SEM_LOJA?!c.loja:c.loja===loja)));
   const o=$('cliOrdem').value;
   if(o==='nome') l.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   else if(o==='amigos') l.sort((a,b)=>b.amigos_trazidos-a.amigos_trazidos);
@@ -403,7 +411,7 @@ function renderClientes(){
   $('cliStats').innerHTML=`<div class="stat"><b>${nov}</b><span>aceitam novidades</span></div><div class="stat"><b>${anivMes}</b><span>🎂 aniversariam em ${MESES[mesAtual]}</span></div><div class="stat"><b>${conv}</b><span>vieram por convite</span></div>`;
   $('cliLista').innerHTML = l.length ? l.slice(0,cliLimite).map(c=>{
     const ehAnivMes=c.data_nascimento&&+c.data_nascimento.slice(5,7)===mesAtual;
-    return `<div class="pessoa"><div class="foto semfoto">${esc(iniciais(c.nome))}</div><div class="pinfo"><b>${esc(c.nome)}</b>
+    return `<div class="pessoa"><div class="foto semfoto">${esc(iniciais(c.nome))}</div><div class="pinfo"><b>${esc(c.nome)}</b>${c.loja?` <span class="contador" style="font-size:11px">🏬 ${esc(c.loja)}</span>`:''}
       <small>🎂 ${aniv(c)}${c.data_nascimento?` · ${idade(c.data_nascimento)} anos`:''} · 📱 ${fmtZap(c.whatsapp)}<br>
       🎟️ ${c.participacoes} ${c.participacoes===1?'sorteio':'sorteios'} · 🏆 ${c.premios} ${c.premios===1?'prêmio':'prêmios'} · 👥 ${c.amigos_trazidos} ${c.amigos_trazidos===1?'amigo trazido':'amigos trazidos'}<br>
       ${c.aceita_comunicacao?'✅ aceita novidades':'— não marcou novidades'} · desde ${dia(c.primeiro_cadastro)}</small>
@@ -417,12 +425,12 @@ async function excluirCliente(w){
   if(!confirm(`Excluir ${c.nome} da base de clientes? (Use quando o cliente pedir para sair.) As inscrições nos sorteios não são apagadas.`))return;
   try{ await tentar(()=>sb.from('clientes').delete().eq('whatsapp',w)); clientes=clientes.filter(x=>x.whatsapp!==w); renderClientes(); toast('Cliente excluído'); }catch(e){ toast(erroMsg(e),true); }
 }
-['cliBusca','cliMes','cliOrdem','cliNov'].forEach(id=>$(id).addEventListener(id==='cliBusca'?'input':'change',()=>{cliLimite=60;renderClientes()}));
+['cliBusca','cliMes','cliOrdem','cliNov','cliLoja'].forEach(id=>$(id).addEventListener(id==='cliBusca'?'input':'change',()=>{cliLimite=60;renderClientes()}));
 $('bClientes').onclick=abrirClientes;
 $('cliAtualizar').onclick=async()=>{await carregarClientes();renderClientes();(logado()&&toast('Atualizado'))};
 $('cliCsv').onclick=()=>{
-  const l=filtrarClientes(), cab=['Nome','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
-  const lin=l.map(c=>[c.nome,aniv(c),c.data_nascimento?c.data_nascimento.split('-').reverse().join('/'):'',c.data_nascimento?idade(c.data_nascimento):'',fmtZap(c.whatsapp),c.aceita_comunicacao?'Sim':'Não',c.participacoes,c.premios,c.amigos_trazidos,dataHora(c.primeiro_cadastro),dataHora(c.ultimo_cadastro),c.sorteios||'']);
+  const l=filtrarClientes(), cab=['Nome','Loja','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
+  const lin=l.map(c=>[c.nome,c.loja||'App (direto)',aniv(c),c.data_nascimento?c.data_nascimento.split('-').reverse().join('/'):'',c.data_nascimento?idade(c.data_nascimento):'',fmtZap(c.whatsapp),c.aceita_comunicacao?'Sim':'Não',c.participacoes,c.premios,c.amigos_trazidos,dataHora(c.primeiro_cadastro),dataHora(c.ultimo_cadastro),c.sorteios||'']);
   const csv='\ufeff'+[cab,...lin].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='clientes-nacao-premiada.csv';a.click();
 };
