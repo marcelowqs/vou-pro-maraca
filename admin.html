@@ -107,6 +107,8 @@
   .rkAmigos div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
   .rkAmigos div span:last-child{color:var(--suave);white-space:nowrap;font-size:12px}
   .hidden{display:none!important}
+  .abas{display:flex;gap:8px;margin:4px 0 10px}
+  .abas .btn{flex:1;width:auto;text-align:center}
   .busca{margin-top:4px}
   .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:6px;vertical-align:2px}
   .t-sup{background:rgba(255,255,255,.14);color:#fff} .t-desc{background:rgba(255,107,107,.16);color:var(--erro)}
@@ -116,7 +118,7 @@
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 class="logo" onclick="irLista()"><span class="tituloAdm">🎁 NAÇÃO PREMIADA<small>Lojas Oficiais do Flamengo · versão 13/11</small></span></h1>
+    <h1 class="logo" onclick="irInicio()"><span class="tituloAdm">👥 NAÇÃO PREMIADA<small>Base de clientes · Lojas Oficiais do Flamengo</small></span></h1>
     <button class="btn sm hidden" id="sair">Sair</button>
   </div>
 
@@ -135,17 +137,18 @@
 
   <!-- LISTA -->
   <div id="vLista" class="hidden">
-    <div class="linha"><h3 style="margin:8px 0 0">Eventos</h3><div style="display:flex;gap:8px"><button class="btn" id="bAtualizarLista">🔄</button><button class="btn ouro" id="bNovo">+ Novo evento</button></div></div>
-    <button class="btn full" id="bClientes" style="margin-top:12px;text-align:left">👥 Base de clientes <span id="qCli" style="float:right;opacity:.8"></span></button>
+    <div class="abas"><button class="btn " onclick="irInicio()">👥 Base de clientes <span id="qCli2"></span></button><button class="btn ouro" onclick="irSorteios()">🎁 Sorteios</button></div>
+    <div class="linha"><h3 style="margin:8px 0 0">🎁 Sorteios</h3><div style="display:flex;gap:8px"><button class="btn" id="bAtualizarLista">🔄</button><button class="btn ouro" id="bNovo">+ Novo evento</button></div></div>
+    <p class="ajuda">Os sorteios são a nossa forma de atrair mais gente: quem se inscreve entra para a base de clientes.</p>
     <div id="listaEventos"></div>
   </div>
 
   <!-- CLIENTES -->
   <div id="vClientes" class="hidden">
-    <button class="voltar" onclick="voltar()">‹ Voltar para eventos</button>
+    <div class="abas"><button class="btn ouro" onclick="irInicio()">👥 Base de clientes <span id="qCli2"></span></button><button class="btn " onclick="irSorteios()">🎁 Sorteios</button></div>
     <div class="card">
       <div class="linha"><h3 style="margin:0">👥 Base de clientes</h3><span class="contador" id="cliQtd">0</span></div>
-      <p class="ajuda" style="margin:6px 0 0">Todo mundo que já se inscreveu em algum sorteio, um registro por WhatsApp. Fica guardado mesmo se o evento for excluído.</p>
+      <p class="ajuda" style="margin:6px 0 0">Todos os nossos clientes, um registro por WhatsApp: quem veio das lojas e quem se cadastrou pelos sorteios. Fica guardado mesmo se o evento for excluído.</p>
       <div class="stats" id="cliStats"></div>
       <input class="busca" id="cliBusca" placeholder="Buscar por nome ou WhatsApp" style="margin-top:12px">
       <select id="cliLoja" style="display:none"><option value="">Todas</option></select><div id="cliChips" style="display:none;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
@@ -346,7 +349,7 @@ async function iniciar(){
   await carregarEventos(); carregarClientes();
   const cod=new URLSearchParams(location.hash.slice(1)).get('ev');
   const ev=cod&&eventos.find(e=>e.codigo===cod);
-  ev?abrirEvento(ev.id):mostrar('vLista');
+  if(ev) abrirEvento(ev.id); else if(location.hash==='#sorteios') mostrar('vLista'); else abrirClientes(true);
 }
 
 // ---------- eventos ----------
@@ -365,15 +368,18 @@ async function carregarEventos(){
 }
 let navInterno=0;
 function irPara(hash){history.pushState(null,'',hash);navInterno++}
-function irLista(){if(!$('sair').classList.contains('hidden')){history.replaceState(null,'',location.pathname);navInterno=0;carregarEventos();mostrar('vLista')}}
+function irInicio(){if(!$('sair').classList.contains('hidden')){history.replaceState(null,'',location.pathname);navInterno=0;abrirClientes(true)}}
+function irSorteios(){ irPara('#sorteios'); carregarEventos(); mostrar('vLista'); }
+function irLista(){if(!$('sair').classList.contains('hidden')){history.replaceState(null,'',location.pathname+'#sorteios');navInterno=0;carregarEventos();mostrar('vLista')}}
 function voltar(){ if(navInterno>0){history.back()} else if(!$('vForm').classList.contains('hidden')&&editando){abrirEvento(editando.id,true)} else irLista(); }
 window.addEventListener('popstate',()=>{
   navInterno=Math.max(0,navInterno-1);
   const h=location.hash; const cod=new URLSearchParams(h.slice(1)).get('ev');
   if(h==='#form'){ if($('vForm').classList.contains('hidden')) history.back(); return; }
   if(h==='#clientes'){ abrirClientes(); return; }
+  if(h==='#sorteios'&&!cod){ carregarEventos(); mostrar('vLista'); return; }
   const ev=cod&&eventos.find(e=>e.codigo===cod);
-  if(ev) abrirEvento(ev.id,true); else { carregarEventos(); mostrar('vLista'); }
+  if(ev) abrirEvento(ev.id,true); else abrirClientes(true);
 });
 let clientes=[], cliLimite=60;
 const SEM_LOJA='__sem__';
@@ -389,10 +395,10 @@ async function carregarClientes(){
   try{ await garantirSessao(); }catch(e){ return; }
   try{ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false})); clientes=data||[]; montarLojas(); }
   catch(e){ toast('Erro ao carregar clientes: '+erroMsg(e),true); }
-  $('qCli').textContent=clientes.length||'';
+  $('qCli').textContent=clientes.length?'('+clientes.length+')':''; $('qCli2').textContent=$('qCli').textContent;
 }
-async function abrirClientes(){
-  mostrar('vClientes'); if(location.hash!=='#clientes') irPara('#clientes');
+async function abrirClientes(semHash){
+  mostrar('vClientes'); if(semHash!==true&&location.hash!=='#clientes') irPara('#clientes');
   if(!$('cliMes').options[1]) MESES.slice(1).forEach((m,i)=>$('cliMes').add(new Option('🎂 '+m.charAt(0).toUpperCase()+m.slice(1),i+1)));
   await carregarClientes(); cliLimite=60; renderClientes();
 }
@@ -440,7 +446,6 @@ $('cliStats').addEventListener('click',e=>{
   cliLimite=60; renderClientes();
 });
 $('cliChips').addEventListener('click',e=>{ const b=e.target.closest('.chipLoja'); if(!b)return; $('cliLoja').value=b.dataset.loja; cliLimite=60; renderClientes(); });
-$('bClientes').onclick=abrirClientes;
 $('cliAtualizar').onclick=async()=>{await carregarClientes();renderClientes();(logado()&&toast('Atualizado'))};
 $('cliCsv').onclick=()=>{
   const l=filtrarClientes(), cab=['Nome','Loja','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
