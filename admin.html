@@ -48,6 +48,7 @@
   .stat{flex:1;background:var(--grafite);border-radius:12px;padding:10px;text-align:center}
   .stat b{display:block;font-size:24px;color:var(--ouro2)}
   .stat span{font-size:12px;color:var(--suave)}
+  button.stat{border:0;font:inherit;cursor:pointer}
   .linkbox{display:flex;gap:8px;margin-top:8px}
   .linkbox input{font-size:13.5px}
   .pessoa{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--linha)}
@@ -147,7 +148,7 @@
       <p class="ajuda" style="margin:6px 0 0">Todo mundo que já se inscreveu em algum sorteio, um registro por WhatsApp. Fica guardado mesmo se o evento for excluído.</p>
       <div class="stats" id="cliStats"></div>
       <input class="busca" id="cliBusca" placeholder="Buscar por nome ou WhatsApp" style="margin-top:12px">
-      <div><label>Loja</label><select id="cliLoja"><option value="">Todas as lojas</option></select></div>
+      <select id="cliLoja" style="display:none"><option value="">Todas</option></select><div id="cliChips" style="display:none;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
       <div class="grid2">
         <div><label>Aniversariantes</label><select id="cliMes"><option value="">Todos os meses</option></select></div>
         <div><label>Ordenar por</label><select id="cliOrdem"><option value="recentes">Mais recentes</option><option value="nome">Nome (A–Z)</option><option value="amigos">Mais amigos trazidos</option><option value="part">Mais participações</option><option value="aniv">Dia do aniversário</option></select></div>
@@ -379,9 +380,11 @@ const SEM_LOJA='__sem__';
 function montarLojas(){
   const sel=$('cliLoja'), atual=sel.value, nomes=[...new Set(clientes.map(c=>c.loja).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const cont=k=>clientes.filter(c=>k===SEM_LOJA?!c.loja:c.loja===k).length;
+  $('cliChips').innerHTML=[['','Todas ('+clientes.length+')'],...nomes.map(n=>[n,'🏬 '+n+' ('+cont(n)+')']),[SEM_LOJA,'📲 App direto ('+cont(SEM_LOJA)+')']].map(([v,t])=>`<button type="button" class="btn sm chipLoja" data-loja="${esc(v)}">${esc(t)}</button>`).join('');
   sel.innerHTML='<option value="">Todas as lojas ('+clientes.length+')</option>'+nomes.map(n=>`<option value="${esc(n)}">🏬 ${esc(n)} (${cont(n)})</option>`).join('')+`<option value="${SEM_LOJA}">📲 Cadastro direto pelo app (${cont(SEM_LOJA)})</option>`;
   sel.value=[...sel.options].some(o=>o.value===atual)?atual:'';
 }
+let cliConvite=false, cliChipsAbertos=false;
 async function carregarClientes(){
   try{ await garantirSessao(); }catch(e){ return; }
   try{ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false})); clientes=data||[]; montarLojas(); }
@@ -396,7 +399,7 @@ async function abrirClientes(){
 function aniv(c){ return c.data_nascimento ? c.data_nascimento.slice(8,10)+'/'+c.data_nascimento.slice(5,7) : '—'; }
 function filtrarClientes(){
   const q=$('cliBusca').value.trim().toLowerCase(), qd=q.replace(/\D/g,''), mes=+$('cliMes').value, nov=$('cliNov').checked, loja=$('cliLoja').value;
-  let l=clientes.filter(c=>(!q||c.nome.toLowerCase().includes(q)||(qd&&c.whatsapp.includes(qd)))&&(!mes||(c.data_nascimento&&+c.data_nascimento.slice(5,7)===mes))&&(!nov||c.aceita_comunicacao)&&(!loja||(loja===SEM_LOJA?!c.loja:c.loja===loja)));
+  let l=clientes.filter(c=>(!q||c.nome.toLowerCase().includes(q)||(qd&&c.whatsapp.includes(qd)))&&(!mes||(c.data_nascimento&&+c.data_nascimento.slice(5,7)===mes))&&(!nov||c.aceita_comunicacao)&&(!loja||(loja===SEM_LOJA?!c.loja:c.loja===loja))&&(!cliConvite||c.veio_por_convite));
   const o=$('cliOrdem').value;
   if(o==='nome') l.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   else if(o==='amigos') l.sort((a,b)=>b.amigos_trazidos-a.amigos_trazidos);
@@ -408,7 +411,10 @@ function renderClientes(){
   const l=filtrarClientes(), mesAtual=new Date().getMonth()+1;
   $('cliQtd').textContent = l.length===clientes.length ? clientes.length : `${l.length}/${clientes.length}`;
   const nov=clientes.filter(c=>c.aceita_comunicacao).length, anivMes=clientes.filter(c=>c.data_nascimento&&+c.data_nascimento.slice(5,7)===mesAtual).length, conv=clientes.reduce((t,c)=>t+c.amigos_trazidos,0);
-  $('cliStats').innerHTML=`<div class="stat"><b>${nov}</b><span>aceitam novidades</span></div><div class="stat"><b>${anivMes}</b><span>🎂 aniversariam em ${MESES[mesAtual]}</span></div><div class="stat"><b>${conv}</b><span>vieram por convite</span></div>`;
+  const nConv=clientes.filter(c=>c.veio_por_convite).length, lojasQtd=new Set(clientes.map(c=>c.loja).filter(Boolean)).size+(clientes.some(c=>!c.loja)?1:0), sel=on=>on?';outline:3px solid var(--vermelho,#c8102e)':'';
+  $('cliStats').innerHTML=`<button type="button" class="stat" data-acao="lojas" style="cursor:pointer${sel(cliChipsAbertos||$('cliLoja').value)}"><b>${lojasQtd}</b><span>🏬 lojas</span></button><button type="button" class="stat" data-acao="aniv" style="cursor:pointer${sel(+$('cliMes').value===mesAtual)}"><b>${anivMes}</b><span>🎂 aniversariam em ${MESES[mesAtual]}</span></button><button type="button" class="stat" data-acao="convite" style="cursor:pointer${sel(cliConvite)}"><b>${nConv}</b><span>👥 vieram por convite</span></button>`;
+  $('cliChips').style.display=cliChipsAbertos?'flex':'none';
+  document.querySelectorAll('.chipLoja').forEach(b=>b.style.outline=b.dataset.loja===$('cliLoja').value?'3px solid var(--vermelho,#c8102e)':'');
   $('cliLista').innerHTML = l.length ? l.slice(0,cliLimite).map(c=>{
     const ehAnivMes=c.data_nascimento&&+c.data_nascimento.slice(5,7)===mesAtual;
     return `<div class="pessoa"><div class="foto semfoto">${esc(iniciais(c.nome))}</div><div class="pinfo"><b>${esc(c.nome)}</b>${c.loja?` <span class="contador" style="font-size:11px">🏬 ${esc(c.loja)}</span>`:''}
@@ -426,6 +432,14 @@ async function excluirCliente(w){
   try{ await tentar(()=>sb.from('clientes').delete().eq('whatsapp',w)); clientes=clientes.filter(x=>x.whatsapp!==w); renderClientes(); toast('Cliente excluído'); }catch(e){ toast(erroMsg(e),true); }
 }
 ['cliBusca','cliMes','cliOrdem','cliNov','cliLoja'].forEach(id=>$(id).addEventListener(id==='cliBusca'?'input':'change',()=>{cliLimite=60;renderClientes()}));
+$('cliStats').addEventListener('click',e=>{
+  const b=e.target.closest('[data-acao]'); if(!b)return; const a=b.dataset.acao, mesAtual=new Date().getMonth()+1;
+  if(a==='aniv') $('cliMes').value = +$('cliMes').value===mesAtual ? '' : mesAtual;
+  else if(a==='convite') cliConvite=!cliConvite;
+  else if(a==='lojas'){ cliChipsAbertos=!cliChipsAbertos; if(!cliChipsAbertos) $('cliLoja').value=''; }
+  cliLimite=60; renderClientes();
+});
+$('cliChips').addEventListener('click',e=>{ const b=e.target.closest('.chipLoja'); if(!b)return; $('cliLoja').value=b.dataset.loja; cliLimite=60; renderClientes(); });
 $('bClientes').onclick=abrirClientes;
 $('cliAtualizar').onclick=async()=>{await carregarClientes();renderClientes();(logado()&&toast('Atualizado'))};
 $('cliCsv').onclick=()=>{
