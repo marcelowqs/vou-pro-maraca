@@ -419,8 +419,8 @@ function renderClientes(){
   const l=filtrarClientes(), mesAtual=new Date().getMonth()+1;
   $('cliQtd').textContent = l.length===clientes.length ? clientes.length : `${l.length}/${clientes.length}`;
   const nov=clientes.filter(c=>c.aceita_comunicacao).length, anivMes=clientes.filter(c=>c.data_nascimento&&+c.data_nascimento.slice(5,7)===mesAtual).length, conv=clientes.reduce((t,c)=>t+c.amigos_trazidos,0);
-  const nConv=clientes.filter(c=>c.veio_por_convite).length, lojasQtd=clientes.filter(c=>c.loja).length, sel=on=>on?';outline:3px solid var(--vermelho,#c8102e)':'';
-  $('cliStats').innerHTML=`<button type="button" class="stat" data-acao="lojas" style="cursor:pointer${sel(cliChipsAbertos||$('cliLoja').value)}"><b>${lojasQtd}</b><span>🏬 vieram das lojas</span></button><button type="button" class="stat" data-acao="aniv" style="cursor:pointer${sel(+$('cliMes').value===mesAtual)}"><b>${anivMes}</b><span>🎂 aniversariam em ${MESES[mesAtual]}</span></button><button type="button" class="stat" data-acao="convite" style="cursor:pointer${sel(cliConvite)}"><b>${nConv}</b><span>👥 vieram por convite</span></button>`;
+  const mesVis=+$('cliMes').value||mesAtual, anivVis=clientes.filter(c=>c.data_nascimento&&+c.data_nascimento.slice(5,7)===mesVis).length, nConv=clientes.filter(c=>c.veio_por_convite).length, lojasQtd=clientes.filter(c=>c.loja).length, sel=on=>on?';outline:3px solid var(--vermelho,#c8102e)':'';
+  $('cliStats').innerHTML=`<button type="button" class="stat" data-acao="lojas" style="cursor:pointer${sel(cliChipsAbertos||$('cliLoja').value)}"><b>${lojasQtd}</b><span>🏬 vieram das lojas</span></button><button type="button" class="stat" data-acao="aniv" style="cursor:pointer${sel(+$('cliMes').value>0)}"><b>${anivVis}</b><span>🎂 aniversariam em ${MESES[mesVis]}</span></button><button type="button" class="stat" data-acao="convite" style="cursor:pointer${sel(cliConvite)}"><b>${nConv}</b><span>👥 vieram por convite</span></button>`;
   $('cliChips').style.display=cliChipsAbertos?'flex':'none';
   document.querySelectorAll('.chipLoja').forEach(b=>b.style.outline=b.dataset.loja===$('cliLoja').value?'3px solid var(--vermelho,#c8102e)':'');
   $('cliLista').innerHTML = l.length ? l.slice(0,cliLimite).map(c=>{
@@ -442,7 +442,7 @@ async function excluirCliente(w){
 ['cliBusca','cliMes','cliOrdem','cliNov','cliLoja'].forEach(id=>$(id).addEventListener(id==='cliBusca'?'input':'change',()=>{cliLimite=60;renderClientes()}));
 $('cliStats').addEventListener('click',e=>{
   const b=e.target.closest('[data-acao]'); if(!b)return; const a=b.dataset.acao, mesAtual=new Date().getMonth()+1;
-  if(a==='aniv') $('cliMes').value = +$('cliMes').value===mesAtual ? '' : mesAtual;
+  if(a==='aniv') $('cliMes').value = +$('cliMes').value>0 ? '' : mesAtual;
   else if(a==='convite') cliConvite=!cliConvite;
   else if(a==='lojas'){ cliChipsAbertos=!cliChipsAbertos; if(!cliChipsAbertos) $('cliLoja').value=''; }
   cliLimite=60; renderClientes();
