@@ -139,7 +139,7 @@
 
   <!-- LISTA -->
   <div id="vLista" class="hidden">
-    <div class="abas"><button class="btn " onclick="irInicio()">👥 Base de clientes <span id="qCli2"></span></button><button class="btn ouro" onclick="irSorteios()">🎁 Sorteios</button></div>
+    <div class="abas"><button class="btn " onclick="irInicio()">👥 Base de clientes <span class="qCliN"></span></button><button class="btn ouro" onclick="irSorteios()">🎁 Sorteios</button></div>
     <div class="linha"><h3 style="margin:8px 0 0">🎁 Sorteios</h3><div style="display:flex;gap:8px"><button class="btn" id="bAtualizarLista">🔄</button><button class="btn ouro" id="bNovo">+ Novo evento</button></div></div>
     <p class="ajuda">Os sorteios são a nossa forma de atrair mais gente: quem se inscreve entra para a base de clientes.</p>
     <div id="listaEventos"></div>
@@ -147,7 +147,7 @@
 
   <!-- CLIENTES -->
   <div id="vClientes" class="hidden">
-    <div class="abas"><button class="btn ouro" onclick="irInicio()">👥 Base de clientes <span id="qCli2"></span></button><button class="btn " onclick="irSorteios()">🎁 Sorteios</button></div>
+    <div class="abas"><button class="btn ouro" onclick="irInicio()">👥 Base de clientes <span class="qCliN"></span></button><button class="btn " onclick="irSorteios()">🎁 Sorteios</button></div>
     <div class="card">
       <div class="linha"><h3 style="margin:0">👥 Base de clientes</h3><span class="contador" id="cliQtd">0</span></div>
       <p class="ajuda" style="margin:6px 0 0">Todos os nossos clientes, um registro por WhatsApp: quem veio das lojas e quem se cadastrou pelos sorteios. Fica guardado mesmo se o evento for excluído.</p>
@@ -397,7 +397,7 @@ async function carregarClientes(){
   try{ await garantirSessao(); }catch(e){ return; }
   try{ let todos=[],de=0; for(;;){ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false}).order('whatsapp').range(de,de+999)); todos=todos.concat(data||[]); if(!data||data.length<1000)break; de+=1000; } clientes=todos; montarLojas(); }
   catch(e){ toast('Erro ao carregar clientes: '+erroMsg(e),true); }
-  $('qCli').textContent=clientes.length?'('+clientes.length+')':''; $('qCli2').textContent=$('qCli').textContent;
+  document.querySelectorAll('.qCliN').forEach(e=>e.textContent=clientes.length?'('+clientes.length+')':'');
 }
 async function abrirClientes(semHash){
   mostrar('vClientes'); if(semHash!==true&&location.hash!=='#clientes') irPara('#clientes');
