@@ -164,7 +164,16 @@
       </div>
       <label style="margin-top:12px">Bairro</label><select id="cliBairro"><option value="">Todos os bairros</option></select>
       <label class="check" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600;color:var(--texto)"><input type="checkbox" id="cliNov" style="width:20px;height:20px"> Só quem aceita receber novidades</label>
-      <div class="acoes"><button class="btn sm" id="cliCsv">⬇️ Baixar planilha (CSV)</button><button class="btn sm" id="cliAtualizar">🔄 Atualizar</button></div>
+      <div class="acoes"><button class="btn sm" id="cliCsv">⬇️ Baixar planilha (CSV)</button><button class="btn sm" id="cliAtualizar">🔄 Atualizar</button><button class="btn sm" id="cliImportar">📥 Importar lista de uma loja</button></div>
+    </div>
+    <div class="card hidden" id="cliImp">
+      <h3 style="margin:0">📥 Importar lista de clientes</h3>
+      <p class="ajuda">Envie a planilha (Excel ou CSV) com as colunas <b>Nome</b>, <b>DDD</b>, <b>CELULAR</b> e, se tiver, <b>DATA_NASCIMENTO</b>, <b>BAIRRO</b>, <b>CIDADE</b>, <b>UF</b>. Antes de gravar, eu mostro o resumo. CPF e e-mail não são importados.</p>
+      <label>Nome da loja (vira a etiqueta do cliente)</label><input id="impLoja" placeholder="Ex.: FLA ECOMM">
+      <label class="check" style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-weight:600;color:var(--texto)"><input type="checkbox" id="impAceite" style="width:20px;height:20px;flex:none"> <span>Eu, responsável, declaro que os clientes desta lista já aceitaram receber novidades. <small class="muted" style="font-weight:400">Fica anotado no cadastro que o aceite foi declarado por mim, sem registro individual.</small></span></label>
+      <label>Arquivo</label><input type="file" id="impArq" accept=".xlsx,.xls,.csv">
+      <div id="impResumo" style="margin-top:12px"></div>
+      <div class="acoes"><button class="btn ouro hidden" id="impConfirmar">✅ Importar agora</button><button class="btn sm hidden" id="impDescartados">⬇️ Baixar descartados</button><button class="btn sm" id="impFechar">Fechar</button></div>
     </div>
     <div class="card"><div id="cliLista"></div><div id="cliMais"></div></div>
   </div>
@@ -910,6 +919,84 @@ $('bSortear').onclick=async()=>{
 };
 $('bMaisSup').onclick=async()=>{
   try{await tentar(()=>sb.rpc('sortear_suplente',{p_evento:atual.id}),1);toast('Novo suplente sorteado 🎲');await carregarInscritos()}catch(e){toast(erroMsg(e),true)}
+};
+
+// ---------- importar lista de uma loja ----------
+const DDDS_BR=new Set([11,12,13,14,15,16,17,18,19,21,22,24,27,28,31,32,33,34,35,37,38,41,42,43,44,45,46,47,48,49,51,53,54,55,61,62,63,64,65,66,67,68,69,71,73,74,75,77,79,81,82,83,84,85,86,87,88,89,91,92,93,94,95,96,97,98,99]);
+function telBR(ddd,cel){
+  let d=(String(ddd||'').replace(/\D/g,'').length===2?String(ddd).replace(/\D/g,''):'')+String(cel||'').replace(/\D/g,'');
+  if(!d||/^0+$/.test(d)) return [null,'sem telefone'];
+  if(d.length>=12&&d.length<=13&&d.startsWith('55')) d=d.slice(2);
+  if(d.startsWith('0')&&d.length>=11) d=d.replace(/^0+/,'');
+  if(d.length<10) return [null,'incompleto'];
+  if(d.length>11) return [null,'longo demais ou estrangeiro'];
+  const dd=+d.slice(0,2), n=d.slice(2);
+  if(!DDDS_BR.has(dd)) return [null,'DDD inválido'];
+  if(new Set(n).size<=2) return [null,'sequência falsa'];
+  if(n.length===9) return n[0]==='9'?['55'+d,'ok']:[null,'9 dígitos sem iniciar em 9'];
+  if(n.length===8){ if('2345'.includes(n[0])) return [null,'telefone fixo (sem WhatsApp)']; if('6789'.includes(n[0])) return ['55'+d.slice(0,2)+'9'+n,'ok']; return [null,'8 dígitos inválido']; }
+  return [null,'tamanho inválido'];
+}
+const vazioImp=v=>{const t=String(v??'').trim(); return !t||/^(---|-|\.|\[vazio\]|sem bairro|nao informado|não informado)$/i.test(t)};
+const textoImp=v=>{ if(vazioImp(v)) return null; const t=limpaNome(v); return t===t.toUpperCase()?bonito(t):t };
+function nascImp(v){
+  const t=String(v??'').trim(); let y,m,d,x;
+  if(x=t.match(/^(\d{4})-(\d{2})-(\d{2})/)){y=+x[1];m=+x[2];d=+x[3]} else if(x=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)){d=+x[1];m=+x[2];y=+x[3]} else return null;
+  const dt=new Date(Date.UTC(y,m-1,d)); if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||y<1900||y>new Date().getFullYear()-5) return null;
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+let impLinhas=[], impDescartes=[];
+async function carregarXlsx(){ if(window.XLSX) return; await new Promise((ok,err)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>err(new Error('Não consegui carregar o leitor de planilhas. Confira a internet e tente de novo.'));document.head.appendChild(s)}); }
+function pegar(r,...nomes){ for(const k of Object.keys(r)){ const kk=k.toLowerCase().replace(/[^a-z]/g,''); if(nomes.includes(kk)) return r[k]; } return ''; }
+$('cliImportar').onclick=()=>{ $('cliImp').classList.toggle('hidden'); };
+$('impFechar').onclick=()=>$('cliImp').classList.add('hidden');
+$('impArq').onchange=async(e)=>{
+  const f=e.target.files[0]; if(!f) return; const box=$('impResumo'); box.innerHTML='<p class="muted">Lendo a planilha…</p>';
+  $('impConfirmar').classList.add('hidden'); $('impDescartados').classList.add('hidden');
+  try{
+    await carregarXlsx(); const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});
+    const linhas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false,dateNF:'yyyy-mm-dd',defval:''});
+    const existentes=new Set(clientes.map(c=>c.whatsapp)), vistos=new Set(); impLinhas=[]; impDescartes=[]; const m={total:linhas.length,inativos:0,dup:0,jaTem:0};
+    for(const r of linhas){
+      const nome=textoImp(pegar(r,'nome','name')); if(!nome) continue;
+      if(/inativ/i.test(String(pegar(r,'status')))){ m.inativos++; impDescartes.push([nome,'inativo no ERP','']); continue; }
+      const cel=pegar(r,'celular','whatsapp','telefone','fone'), [tel,motivo]=telBR(pegar(r,'ddd'),cel);
+      if(!tel){ impDescartes.push([nome,motivo,String(cel)]); continue; }
+      if(vistos.has(tel)){ m.dup++; impDescartes.push([nome,'telefone repetido na lista',tel]); continue; } vistos.add(tel);
+      if(existentes.has(tel)){ m.jaTem++; continue; }
+      const uf=String(pegar(r,'uf','estado')).trim().toUpperCase();
+      impLinhas.push({whatsapp:tel,nome,data_nascimento:nascImp(pegar(r,'datanascimento','nascimento','nasc')),bairro:textoImp(pegar(r,'bairro')),cidade:textoImp(pegar(r,'cidade')),estado:/^[A-Z]{2}$/.test(uf)?uf:null});
+    }
+    if(!$('impLoja').value.trim()){ const c={}; linhas.forEach(r=>{const l=String(pegar(r,'loja')).trim(); if(l&&!/^\[vazio\]$/i.test(l)) c[l]=(c[l]||0)+1}); const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0]; if(top) $('impLoja').value=top[0]; }
+    const motivos={}; impDescartes.forEach(x=>motivos[x[1]]=(motivos[x[1]]||0)+1);
+    box.innerHTML=`<div class="stats"><div class="stat"><b>${impLinhas.length}</b><span>novos para importar</span></div><div class="stat"><b>${m.jaTem}</b><span>já estão na base</span></div><div class="stat"><b>${impDescartes.length}</b><span>descartados</span></div></div>
+      <p class="ajuda">Lidos: ${m.total}. ${Object.entries(motivos).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(k)}: ${v}`).join(' · ')||'Nenhum descartado.'}</p>
+      <p class="ajuda">Com bairro: ${impLinhas.filter(x=>x.bairro).length} · com data de nascimento: ${impLinhas.filter(x=>x.data_nascimento).length}</p>`;
+    $('impConfirmar').classList.toggle('hidden',!impLinhas.length); $('impDescartados').classList.toggle('hidden',!impDescartes.length);
+  }catch(err){ box.innerHTML=`<p style="color:var(--erro)">${esc(erroMsg(err))}</p>`; }
+};
+$('impDescartados').onclick=()=>{
+  const csv='\ufeff'+[['Nome','Motivo','Telefone original'],...impDescartes].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='descartados-importacao.csv';a.click();
+};
+$('impConfirmar').onclick=async()=>{
+  const loja=$('impLoja').value.trim(); if(!loja) return toast('Escreva o nome da loja.',true);
+  if(!impLinhas.length) return;
+  const aceite=$('impAceite').checked;
+  if(!confirm(`Importar ${impLinhas.length} clientes na loja "${loja}"${aceite?', marcados como aceitam novidades':', como NÃO aceitam novidades'}?`)) return;
+  const hoje=new Date().toLocaleDateString('pt-BR',{timeZone:TZ}), obs=aceite?`Aceite de novidades declarado pelo responsável em ${hoje} (importação ${loja}); sem registro individual do cliente.`:null;
+  const b=$('impConfirmar'); b.disabled=true; let feitos=0;
+  try{
+    await garantirSessao();
+    for(let i=0;i<impLinhas.length;i+=500){
+      const lote=impLinhas.slice(i,i+500).map(x=>({...x,loja,aceita_comunicacao:aceite,observacao:obs}));
+      await tentar(()=>sb.from('clientes').upsert(lote,{onConflict:'whatsapp',ignoreDuplicates:true})); feitos+=lote.length; b.textContent=`Importando… ${feitos}/${impLinhas.length}`;
+    }
+    const antes=clientes.length; await carregarClientes(); renderClientes();
+    toast(`Importação concluída: ${clientes.length-antes} clientes novos ✅`); $('impResumo').innerHTML=`<p>✅ Importação concluída: <b>${clientes.length-antes}</b> clientes novos na loja <b>${esc(loja)}</b>.</p>`; impLinhas=[]; $('impArq').value='';
+    b.classList.add('hidden');
+  }catch(e){ toast('Erro na importação: '+erroMsg(e),true); }
+  b.disabled=false; b.textContent='✅ Importar agora';
 };
 
 // ---------- atualizar + aviso de atualização pendente ----------
