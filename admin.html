@@ -156,7 +156,7 @@
       <select id="cliLoja" style="display:none"><option value="">Todas</option></select><div id="cliChips" style="display:none;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
       <div class="grid2">
         <div><label>Aniversariantes</label><select id="cliMes"><option value="">Todos os meses</option></select></div>
-        <div><label>Ordenar por</label><select id="cliOrdem"><option value="recentes">Mais recentes</option><option value="nome">Nome (A–Z)</option><option value="amigos">Mais amigos trazidos</option><option value="part">Mais participações</option><option value="aniv">Dia do aniversário</option></select></div>
+        <div><label>Ordenar por</label><select id="cliOrdem"><option value="recentes">Mais recentes</option><option value="nome">Nome (A–Z)</option><option value="sobrenome">Sobrenome (A–Z)</option><option value="amigos">Mais amigos trazidos</option><option value="part">Mais participações</option><option value="aniv">Dia do aniversário</option></select></div>
       </div>
       <div class="grid2" style="margin-top:12px">
         <div><label>Estado</label><select id="cliEstado"><option value="">Todos os estados</option></select></div>
@@ -307,7 +307,10 @@ const fmtCpf=c=>c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
 const cpfMask=c=>`***.${c.slice(3,6)}.***-**`;
 const fmtZap=z=>{const n=z.replace(/^55/,'');return n.length===11?n.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3'):n.replace(/(\d{2})(\d{4})(\d{4})/,'($1) $2-$3')};
 const idade=d=>{const n=new Date(d+'T12:00:00'),h=new Date();let i=h.getFullYear()-n.getFullYear();const m=h.getMonth()-n.getMonth();if(m<0||(m===0&&h.getDate()<n.getDate()))i--;return i};
-const primeiro=n=>n.trim().split(/\s+/)[0];
+const bonito=t=>t.toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/\s(De|Da|Do|Das|Dos|E)(?=\s)/g,x=>x.toLowerCase());
+const limpaNome=n=>String(n||'').trim().replace(/[\s.,;]+$/,'').replace(/\s+/g,' ');
+const primeiro=n=>{const t=limpaNome(n).split(' ')[0]; return t===t.toUpperCase()?bonito(t):t};
+const sobrenome=n=>limpaNome(n).split(' ').slice(1).join(' ');
 const curto=n=>{const p=n.trim().split(/\s+/);return p.length>1?`${p[0]} ${p[p.length-1][0]}.`:p[0]};
 const links=ev=>(ev.links_ingressos||[]).map(s=>s.trim()).filter(Boolean);
 const linkInscricao=ev=>new URL('./?e='+ev.codigo,location.href).href.replace('/admin.html','/').replace(/\/\.\//,'/');
@@ -435,6 +438,7 @@ function filtrarClientes(){
   let l=clientes.filter(c=>(!q||c.nome.toLowerCase().includes(q)||(qd&&c.whatsapp.includes(qd)))&&(!mes||(c.data_nascimento&&+c.data_nascimento.slice(5,7)===mes))&&(!nov||c.aceita_comunicacao)&&(!loja||(loja===SEM_LOJA?!c.loja:c.loja===loja))&&(!cliConvite||c.veio_por_convite)&&(!uf||(uf===SEM_LOJA?!c.estado:c.estado===uf))&&(!cid||(cid===SEM_LOJA?!c.cidade:cidadeChave(c)===cid))&&(!bairro||(bairro===SEM_LOJA?!c.bairro:bairroChave(c)===bairro)));
   const o=$('cliOrdem').value;
   if(o==='nome') l.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  else if(o==='sobrenome') l.sort((a,b)=>(sobrenome(a.nome)||'\uffff').localeCompare(sobrenome(b.nome)||'\uffff','pt-BR')||a.nome.localeCompare(b.nome,'pt-BR'));
   else if(o==='amigos') l.sort((a,b)=>b.amigos_trazidos-a.amigos_trazidos);
   else if(o==='part') l.sort((a,b)=>b.participacoes-a.participacoes);
   else if(o==='aniv') l.sort((a,b)=>(a.data_nascimento||'9').slice(5).localeCompare((b.data_nascimento||'9').slice(5)));
@@ -477,8 +481,8 @@ $('cliStats').addEventListener('click',e=>{
 $('cliChips').addEventListener('click',e=>{ const b=e.target.closest('.chipLoja'); if(!b)return; $('cliLoja').value=b.dataset.loja; cliLimite=60; renderClientes(); });
 $('cliAtualizar').onclick=async()=>{await carregarClientes();renderClientes();(logado()&&toast('Atualizado'))};
 $('cliCsv').onclick=()=>{
-  const l=filtrarClientes(), cab=['Nome','Loja','Bairro','Cidade','Estado','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
-  const lin=l.map(c=>[c.nome,c.loja||'App (direto)',c.bairro||'',c.cidade||'',c.estado||'',aniv(c),c.data_nascimento?c.data_nascimento.split('-').reverse().join('/'):'',c.data_nascimento?idade(c.data_nascimento):'',fmtZap(c.whatsapp),c.aceita_comunicacao?'Sim':'Não',c.participacoes,c.premios,c.amigos_trazidos,dataHora(c.primeiro_cadastro),dataHora(c.ultimo_cadastro),c.sorteios||'']);
+  const l=filtrarClientes(), cab=['Nome','Sobrenome','Nome completo','Loja','Bairro','Cidade','Estado','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
+  const lin=l.map(c=>[primeiro(c.nome),sobrenome(c.nome),limpaNome(c.nome),c.loja||'App (direto)',c.bairro||'',c.cidade||'',c.estado||'',aniv(c),c.data_nascimento?c.data_nascimento.split('-').reverse().join('/'):'',c.data_nascimento?idade(c.data_nascimento):'',fmtZap(c.whatsapp),c.aceita_comunicacao?'Sim':'Não',c.participacoes,c.premios,c.amigos_trazidos,dataHora(c.primeiro_cadastro),dataHora(c.ultimo_cadastro),c.sorteios||'']);
   const csv='\ufeff'+[cab,...lin].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='clientes-nacao-premiada.csv';a.click();
 };
