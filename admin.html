@@ -940,9 +940,10 @@ function telBR(ddd,cel){
 const vazioImp=v=>{const t=String(v??'').trim(); return !t||/^(---|-|\.|\[vazio\]|sem bairro|nao informado|não informado)$/i.test(t)};
 const textoImp=v=>{ if(vazioImp(v)) return null; const t=limpaNome(v); return t===t.toUpperCase()?bonito(t):t };
 function nascImp(v){
+  if(v instanceof Date&&!isNaN(v)){ const u=new Date(v.getTime()+12*3600e3); v=`${u.getUTCFullYear()}-${String(u.getUTCMonth()+1).padStart(2,'0')}-${String(u.getUTCDate()).padStart(2,'0')}`; }
   const t=String(v??'').trim(); let y,m,d,x;
   if(x=t.match(/^(\d{4})-(\d{2})-(\d{2})/)){y=+x[1];m=+x[2];d=+x[3]} else if(x=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)){d=+x[1];m=+x[2];y=+x[3]} else return null;
-  const dt=new Date(Date.UTC(y,m-1,d)); if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||y<1900||y>new Date().getFullYear()-5) return null;
+  const dt=new Date(Date.UTC(y,m-1,d)); if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||y<1920||y>2012) return null;
   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 let impLinhas=[], impDescartes=[];
@@ -954,8 +955,8 @@ $('impArq').onchange=async(e)=>{
   const f=e.target.files[0]; if(!f) return; const box=$('impResumo'); box.innerHTML='<p class="muted">Lendo a planilha…</p>';
   $('impConfirmar').classList.add('hidden'); $('impDescartados').classList.add('hidden');
   try{
-    await carregarXlsx(); const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});
-    const linhas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false,dateNF:'yyyy-mm-dd',defval:''});
+    await carregarXlsx(); const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+    const linhas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:true,defval:''});
     const existentes=new Set(clientes.map(c=>c.whatsapp)), vistos=new Set(); impLinhas=[]; impDescartes=[]; const m={total:linhas.length,inativos:0,dup:0,jaTem:0};
     for(const r of linhas){
       const nome=textoImp(pegar(r,'nome','name')); if(!nome) continue;
