@@ -158,6 +158,7 @@
         <div><label>Aniversariantes</label><select id="cliMes"><option value="">Todos os meses</option></select></div>
         <div><label>Ordenar por</label><select id="cliOrdem"><option value="recentes">Mais recentes</option><option value="nome">Nome (A–Z)</option><option value="amigos">Mais amigos trazidos</option><option value="part">Mais participações</option><option value="aniv">Dia do aniversário</option></select></div>
       </div>
+      <label style="margin-top:12px">Bairro</label><select id="cliBairro"><option value="">Todos os bairros</option></select>
       <label class="check" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600;color:var(--texto)"><input type="checkbox" id="cliNov" style="width:20px;height:20px"> Só quem aceita receber novidades</label>
       <div class="acoes"><button class="btn sm" id="cliCsv">⬇️ Baixar planilha (CSV)</button><button class="btn sm" id="cliAtualizar">🔄 Atualizar</button></div>
     </div>
@@ -397,9 +398,18 @@ function montarLojas(){
   sel.value=[...sel.options].some(o=>o.value===atual)?atual:'';
 }
 let cliConvite=false, cliChipsAbertos=false;
+const bairroChave=c=>c.bairro?(c.bairro+' · '+(c.cidade||'')).replace(/ · $/,''):'';
+function montarBairros(){
+  const sel=$('cliBairro'), atual=sel.value, cont={};
+  clientes.forEach(c=>{const k=bairroChave(c); if(k) cont[k]=(cont[k]||0)+1;});
+  const chaves=Object.keys(cont).sort((a,b)=>cont[b]-cont[a]||a.localeCompare(b,'pt-BR'));
+  const semBairro=clientes.filter(c=>!c.bairro).length;
+  sel.innerHTML='<option value="">Todos os bairros</option>'+chaves.map(k=>`<option value="${esc(k)}">${esc(k)} (${cont[k]})</option>`).join('')+`<option value="${SEM_LOJA}">Sem bairro informado (${semBairro})</option>`;
+  sel.value=[...sel.options].some(o=>o.value===atual)?atual:'';
+}
 async function carregarClientes(){
   try{ await garantirSessao(); }catch(e){ return; }
-  try{ let todos=[],de=0; for(;;){ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false}).order('whatsapp').range(de,de+999)); todos=todos.concat(data||[]); if(!data||data.length<1000)break; de+=1000; } clientes=todos; montarLojas(); }
+  try{ let todos=[],de=0; for(;;){ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false}).order('whatsapp').range(de,de+999)); todos=todos.concat(data||[]); if(!data||data.length<1000)break; de+=1000; } clientes=todos; montarLojas(); montarBairros(); }
   catch(e){ toast('Erro ao carregar clientes: '+erroMsg(e),true); }
   document.querySelectorAll('.qCliN').forEach(e=>e.textContent=clientes.length?'('+clientes.length+')':'');
 }
@@ -410,8 +420,8 @@ async function abrirClientes(semHash){
 }
 function aniv(c){ return c.data_nascimento ? c.data_nascimento.slice(8,10)+'/'+c.data_nascimento.slice(5,7) : '—'; }
 function filtrarClientes(){
-  const q=$('cliBusca').value.trim().toLowerCase(), qd=q.replace(/\D/g,''), mes=+$('cliMes').value, nov=$('cliNov').checked, loja=$('cliLoja').value;
-  let l=clientes.filter(c=>(!q||c.nome.toLowerCase().includes(q)||(qd&&c.whatsapp.includes(qd)))&&(!mes||(c.data_nascimento&&+c.data_nascimento.slice(5,7)===mes))&&(!nov||c.aceita_comunicacao)&&(!loja||(loja===SEM_LOJA?!c.loja:c.loja===loja))&&(!cliConvite||c.veio_por_convite));
+  const q=$('cliBusca').value.trim().toLowerCase(), qd=q.replace(/\D/g,''), mes=+$('cliMes').value, nov=$('cliNov').checked, loja=$('cliLoja').value, bairro=$('cliBairro').value;
+  let l=clientes.filter(c=>(!q||c.nome.toLowerCase().includes(q)||(qd&&c.whatsapp.includes(qd)))&&(!mes||(c.data_nascimento&&+c.data_nascimento.slice(5,7)===mes))&&(!nov||c.aceita_comunicacao)&&(!loja||(loja===SEM_LOJA?!c.loja:c.loja===loja))&&(!cliConvite||c.veio_por_convite)&&(!bairro||(bairro===SEM_LOJA?!c.bairro:bairroChave(c)===bairro)));
   const o=$('cliOrdem').value;
   if(o==='nome') l.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   else if(o==='amigos') l.sort((a,b)=>b.amigos_trazidos-a.amigos_trazidos);
@@ -430,7 +440,7 @@ function renderClientes(){
   $('cliLista').innerHTML = l.length ? l.slice(0,cliLimite).map(c=>{
     const ehAnivMes=c.data_nascimento&&+c.data_nascimento.slice(5,7)===mesAtual;
     return `<div class="pessoa"><div class="foto semfoto">${esc(iniciais(c.nome))}</div><div class="pinfo"><b>${esc(c.nome)}</b>${c.loja?` <span class="contador" style="font-size:11px">🏬 ${esc(c.loja)}</span>`:''}
-      <small>🎂 ${aniv(c)}${c.data_nascimento?` · ${idade(c.data_nascimento)} anos`:''} · 📱 ${fmtZap(c.whatsapp)}<br>
+      <small>🎂 ${aniv(c)}${c.data_nascimento?` · ${idade(c.data_nascimento)} anos`:''} · 📱 ${fmtZap(c.whatsapp)}${c.bairro||c.cidade?`<br>📍 ${esc([c.bairro,c.cidade&&(c.cidade+(c.estado?'/'+c.estado:''))].filter(Boolean).join(' · '))}`:''}<br>
       🎟️ ${c.participacoes} ${c.participacoes===1?'sorteio':'sorteios'} · 🏆 ${c.premios} ${c.premios===1?'prêmio':'prêmios'} · 👥 ${c.amigos_trazidos} ${c.amigos_trazidos===1?'amigo trazido':'amigos trazidos'}<br>
       ${c.aceita_comunicacao?'✅ aceita novidades':'— não marcou novidades'} · desde ${dia(c.primeiro_cadastro)}</small>
       <div class="pbtns"><button class="btn zap sm" onclick="abrirZap('${c.whatsapp}','')">💬 WhatsApp</button>${ehAnivMes?`<button class="btn sm" onclick="parabens('${c.whatsapp}')">🎂 Mandar parabéns</button>`:''}<button class="btn perigo sm" onclick="excluirCliente('${c.whatsapp}')">Excluir</button></div></div></div>`;}).join('')
@@ -443,7 +453,7 @@ async function excluirCliente(w){
   if(!confirm(`Excluir ${c.nome} da base de clientes? (Use quando o cliente pedir para sair.) As inscrições nos sorteios não são apagadas.`))return;
   try{ await tentar(()=>sb.from('clientes').delete().eq('whatsapp',w)); clientes=clientes.filter(x=>x.whatsapp!==w); renderClientes(); toast('Cliente excluído'); }catch(e){ toast(erroMsg(e),true); }
 }
-['cliBusca','cliMes','cliOrdem','cliNov','cliLoja'].forEach(id=>$(id).addEventListener(id==='cliBusca'?'input':'change',()=>{cliLimite=60;renderClientes()}));
+['cliBusca','cliMes','cliOrdem','cliNov','cliLoja','cliBairro'].forEach(id=>$(id).addEventListener(id==='cliBusca'?'input':'change',()=>{cliLimite=60;renderClientes()}));
 $('cliStats').addEventListener('click',e=>{
   const b=e.target.closest('[data-acao]'); if(!b)return; const a=b.dataset.acao, mesAtual=new Date().getMonth()+1;
   if(a==='aniv') $('cliMes').value = +$('cliMes').value>0 ? '' : mesAtual;
@@ -454,8 +464,8 @@ $('cliStats').addEventListener('click',e=>{
 $('cliChips').addEventListener('click',e=>{ const b=e.target.closest('.chipLoja'); if(!b)return; $('cliLoja').value=b.dataset.loja; cliLimite=60; renderClientes(); });
 $('cliAtualizar').onclick=async()=>{await carregarClientes();renderClientes();(logado()&&toast('Atualizado'))};
 $('cliCsv').onclick=()=>{
-  const l=filtrarClientes(), cab=['Nome','Loja','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
-  const lin=l.map(c=>[c.nome,c.loja||'App (direto)',aniv(c),c.data_nascimento?c.data_nascimento.split('-').reverse().join('/'):'',c.data_nascimento?idade(c.data_nascimento):'',fmtZap(c.whatsapp),c.aceita_comunicacao?'Sim':'Não',c.participacoes,c.premios,c.amigos_trazidos,dataHora(c.primeiro_cadastro),dataHora(c.ultimo_cadastro),c.sorteios||'']);
+  const l=filtrarClientes(), cab=['Nome','Loja','Bairro','Cidade','Estado','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
+  const lin=l.map(c=>[c.nome,c.loja||'App (direto)',c.bairro||'',c.cidade||'',c.estado||'',aniv(c),c.data_nascimento?c.data_nascimento.split('-').reverse().join('/'):'',c.data_nascimento?idade(c.data_nascimento):'',fmtZap(c.whatsapp),c.aceita_comunicacao?'Sim':'Não',c.participacoes,c.premios,c.amigos_trazidos,dataHora(c.primeiro_cadastro),dataHora(c.ultimo_cadastro),c.sorteios||'']);
   const csv='\ufeff'+[cab,...lin].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='clientes-nacao-premiada.csv';a.click();
 };
