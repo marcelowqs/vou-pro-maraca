@@ -107,6 +107,7 @@
   .rkAmigos div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
   .rkAmigos div span:last-child{color:var(--suave);white-space:nowrap;font-size:12px}
   .hidden{display:none!important}
+  #avisoAtu{position:sticky;top:0;z-index:50;margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#ffd36b;color:#111;font-weight:700;text-align:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4)}
   .abas{display:flex;gap:8px;margin:4px 0 10px}
   .abas .btn{flex:1;width:auto;text-align:center}
   .busca{margin-top:4px}
@@ -117,9 +118,10 @@
 </head>
 <body>
 <div class="wrap">
+  <div id="avisoAtu" class="hidden"></div>
   <div class="top">
     <h1 class="logo" onclick="irInicio()"><span class="tituloAdm">👥 NAÇÃO PREMIADA<small>Base de clientes · Lojas Oficiais do Flamengo</small></span></h1>
-    <button class="btn sm hidden" id="sair">Sair</button>
+    <div style="display:flex;gap:8px"><button class="btn sm ouro hidden" id="bAtualizarTopo">🔄 Atualizar</button><button class="btn sm hidden" id="sair">Sair</button></div>
   </div>
 
   <!-- LOGIN -->
@@ -393,7 +395,7 @@ function montarLojas(){
 let cliConvite=false, cliChipsAbertos=false;
 async function carregarClientes(){
   try{ await garantirSessao(); }catch(e){ return; }
-  try{ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false})); clientes=data||[]; montarLojas(); }
+  try{ let todos=[],de=0; for(;;){ const {data}=await tentar(()=>sb.from('v_clientes').select('*').order('ultimo_cadastro',{ascending:false}).order('whatsapp').range(de,de+999)); todos=todos.concat(data||[]); if(!data||data.length<1000)break; de+=1000; } clientes=todos; montarLojas(); }
   catch(e){ toast('Erro ao carregar clientes: '+erroMsg(e),true); }
   $('qCli').textContent=clientes.length?'('+clientes.length+')':''; $('qCli2').textContent=$('qCli').textContent;
 }
@@ -863,6 +865,43 @@ $('bSortear').onclick=async()=>{
 $('bMaisSup').onclick=async()=>{
   try{await tentar(()=>sb.rpc('sortear_suplente',{p_evento:atual.id}),1);toast('Novo suplente sorteado 🎲');await carregarInscritos()}catch(e){toast(erroMsg(e),true)}
 };
+
+// ---------- atualizar + aviso de atualização pendente ----------
+let versaoBase=null, novosClientes=0, versaoNova=false;
+const resumo=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h};
+function mostrarAviso(){
+  const partes=[]; if(versaoNova) partes.push('nova versão do painel'); if(novosClientes>0) partes.push(novosClientes+(novosClientes===1?' cliente novo':' clientes novos'));
+  const a=$('avisoAtu'); if(!partes.length){a.classList.add('hidden');return}
+  a.textContent='🔔 Atualização pendente: '+partes.join(' e ')+'. Toque aqui para atualizar.'; a.classList.remove('hidden');
+}
+async function verificarPendencias(){
+  if($('sair').classList.contains('hidden')) return;
+  try{
+    const r=await fetch(location.pathname,{cache:'no-store'}); if(r.ok){ const v=resumo(await r.text()); if(versaoBase===null) versaoBase=v; else if(v!==versaoBase) versaoNova=true; }
+  }catch(e){}
+  try{
+    await garantirSessao();
+    const {count}=await sb.from('clientes').select('whatsapp',{count:'exact',head:true});
+    if(typeof count==='number'&&clientes.length) novosClientes=Math.max(0,count-clientes.length);
+  }catch(e){}
+  mostrarAviso();
+}
+async function atualizarTudo(){
+  if(versaoNova){ location.reload(); return; }
+  const b=$('bAtualizarTopo'); b.disabled=true;
+  try{
+    if(!$('vClientes').classList.contains('hidden')){ await carregarClientes(); renderClientes(); }
+    else if(!$('vDetalhe').classList.contains('hidden')&&atual){ await carregarInscritos(); }
+    else { await carregarEventos(); await carregarClientes(); }
+    novosClientes=0; mostrarAviso(); toast('Atualizado ✅');
+  }catch(e){ toast('Não foi possível atualizar: '+erroMsg(e),true); }
+  b.disabled=false; verificarPendencias();
+}
+$('bAtualizarTopo').onclick=atualizarTudo; $('avisoAtu').onclick=atualizarTudo;
+new MutationObserver(()=>$('bAtualizarTopo').classList.toggle('hidden',$('sair').classList.contains('hidden'))).observe($('sair'),{attributes:true,attributeFilter:['class']});
+setInterval(verificarPendencias,60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(verificarPendencias,1500); });
+setTimeout(verificarPendencias,4000);
 
 iniciar();
 </script>
