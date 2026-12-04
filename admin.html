@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Nação Premiada – Painel · Lojas Oficiais do Flamengo</title>
+<title>CRM FLA – Lojas Oficiais do Flamengo</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#7a0e17">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<meta name="apple-mobile-web-app-title" content="Nação Painel">
+<meta name="apple-mobile-web-app-title" content="CRM FLA">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -120,13 +120,13 @@
 <div class="wrap">
   <div id="avisoAtu" class="hidden"></div>
   <div class="top">
-    <h1 class="logo" onclick="irInicio()"><span class="tituloAdm">👥 NAÇÃO PREMIADA<small>Base de clientes · Lojas Oficiais do Flamengo</small></span></h1>
+    <h1 class="logo" onclick="irInicio()"><span class="tituloAdm">👥 CRM FLA<small>Base de clientes · Lojas Oficiais do Flamengo</small></span></h1>
     <div style="display:flex;gap:8px"><button class="btn sm ouro hidden" id="bAtualizarTopo">🔄 Atualizar</button><button class="btn sm hidden" id="sair">Sair</button></div>
   </div>
 
   <!-- LOGIN -->
   <div id="vLogin" class="card hidden" style="max-width:420px;margin:30px auto">
-    <div class="loginMarca">🎁<br>NAÇÃO PREMIADA<small>LOJAS OFICIAIS DO FLAMENGO</small></div>
+    <div class="loginMarca">👥<br>CRM FLA<small>LOJAS OFICIAIS DO FLAMENGO</small></div>
     <h3 style="text-align:center">Acesso do administrador</h3>
     <label>E-mail</label><input id="lEmail" type="email" autocomplete="email">
     <label>Senha</label><input id="lSenha" type="password" autocomplete="current-password">
@@ -496,7 +496,7 @@ $('cliCsv').onclick=()=>{
   const l=filtrarClientes(), cab=['Nome','Sobrenome','Nome completo','Loja','Bairro','Cidade','Estado','Aniversário','Nascimento','Idade','WhatsApp','Aceita novidades','Sorteios','Prêmios','Amigos trazidos','Primeiro cadastro','Último cadastro','Sorteios que participou'];
   const lin=l.map(c=>[primeiro(c.nome),sobrenome(c.nome),limpaNome(c.nome),c.loja||'App (direto)',c.bairro||'',c.cidade||'',c.estado||'',aniv(c),c.data_nascimento?c.data_nascimento.split('-').reverse().join('/'):'',c.data_nascimento?idade(c.data_nascimento):'',fmtZap(c.whatsapp),c.aceita_comunicacao?'Sim':'Não',c.participacoes,c.premios,c.amigos_trazidos,dataHora(c.primeiro_cadastro),dataHora(c.ultimo_cadastro),c.sorteios||'']);
   const csv='\ufeff'+[cab,...lin].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='clientes-nacao-premiada.csv';a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='clientes-crm-fla.csv';a.click();
 };
 $('bAtualizarLista').onclick=async()=>{await carregarEventos();(logado()&&toast('Atualizado'))};
 
