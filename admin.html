@@ -375,7 +375,7 @@ async function iniciar(){
   await carregarEventos(); carregarClientes();
   const cod=new URLSearchParams(location.hash.slice(1)).get('ev');
   const ev=cod&&eventos.find(e=>e.codigo===cod);
-  if(ev) abrirEvento(ev.id); else if(location.hash==='#sorteios') mostrar('vLista'); else abrirClientes(true);
+  if(ev) abrirEvento(ev.id); else { if(location.hash) history.replaceState(null,'',location.pathname); abrirClientes(true); }
 }
 
 // ---------- eventos ----------
