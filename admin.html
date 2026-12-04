@@ -151,6 +151,7 @@
     <div class="card">
       <div class="linha"><h3 style="margin:0">👥 Base de clientes</h3><span class="contador" id="cliQtd">0</span></div>
       <p class="ajuda" style="margin:6px 0 0">Todos os nossos clientes, um registro por WhatsApp: quem veio das lojas e quem se cadastrou pelos sorteios. Fica guardado mesmo se o evento for excluído.</p>
+      <div id="impAuto" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5"></div>
       <div class="stats" id="cliStats"></div>
       <input class="busca" id="cliBusca" placeholder="Buscar por nome ou WhatsApp" style="margin-top:12px">
       <div id="cliChips" style="display:none;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
@@ -439,10 +440,31 @@ async function carregarClientes(){
   catch(e){ toast('Erro ao carregar clientes: '+erroMsg(e),true); }
   document.querySelectorAll('.qCliN').forEach(e=>e.textContent=clientes.length?'('+clientes.length+')':'');
 }
+// faixa com o resultado da última importação automática (planilha que chega por e-mail)
+async function carregarImportacao(){
+  const el=$('impAuto'); if(!el) return;
+  try{
+    const {data}=await tentar(()=>sb.from('importacoes_clientes').select('*').eq('origem','email').order('id',{ascending:false}).limit(60));
+    if(!data||!data.length){ el.style.display='none'; return; }
+    const ult=data[0], t0=new Date(ult.iniciado_em).getTime();
+    const quando=new Date(ult.iniciado_em).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    if(ult.erro){
+      el.style.cssText+=';display:block;background:#fdecea;color:#8a1c14';
+      el.innerHTML='⚠️ <b>Última importação automática falhou</b> ('+esc(quando)+')<br>'+esc(ult.erro);
+      return;
+    }
+    const lote=data.filter(x=>!x.erro&&x.arquivo===ult.arquivo&&Math.abs(t0-new Date(x.iniciado_em).getTime())<=120000);
+    const soma=k=>lote.reduce((a,x)=>a+(x[k]||0),0), f=n=>n.toLocaleString('pt-BR');
+    el.style.cssText+=';display:block;background:#eaf6ee;color:#1d5a34';
+    el.innerHTML='📬 <b>Última importação automática:</b> '+esc(quando)+' · '+esc(ult.arquivo||'planilha')+'<br>'
+      +'<b>'+f(soma('novos'))+'</b> novos · <b>'+f(soma('atualizados'))+'</b> atualizados · '+f(soma('inalterados'))+' iguais'
+      +(soma('invalidos')?' · <span style="color:#8a5a00">'+f(soma('invalidos'))+' sem telefone válido</span>':'');
+  }catch(e){ el.style.display='none'; }
+}
 async function abrirClientes(semHash){
   mostrar('vClientes'); if(semHash!==true&&location.hash!=='#clientes') irPara('#clientes');
   if(!$('cliMes').options[1]) MESES.slice(1).forEach((m,i)=>$('cliMes').add(new Option('🎂 '+m.charAt(0).toUpperCase()+m.slice(1),i+1)));
-  await carregarClientes(); cliLimite=60; renderClientes();
+  await carregarClientes(); cliLimite=60; renderClientes(); carregarImportacao();
 }
 function aniv(c){ return c.data_nascimento ? c.data_nascimento.slice(8,10)+'/'+c.data_nascimento.slice(5,7) : '—'; }
 function filtrarClientes(){
